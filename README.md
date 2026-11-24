@@ -11,8 +11,12 @@ Season-long prediction sheet for WWE premium live events, for the Keeping It Kay
 
 Add an entry to the `EVENTS` array in `index.html` with its matches and props. Ladder matches are worth 3 points, Last Man Standing 2, everything else 1. Event ids must be lowercase letters and digits.
 
+## Confidence events
+
+Set `confidence:true` on an event to make it a confidence round: each host ranks every match from 1 to the number of matches, using each number once, and a correct pick earns its rank (wrong picks earn 0). Prop bets keep their fixed points. Picking a number a host already used swaps the two matches.
+
 ## Data layout (Firestore)
 
 - `events/<eventId>`: `{ results: { matchId: winningOptionIndex } }`
-- `picks/<eventId>-<host>`: `{ sel: { matchId: pickedOptionIndex } }` (host 0, 1 or 2, in the order shown on the scoreboard)
+- `picks/<eventId>-<host>`: `{ sel: { matchId: pickedOptionIndex, c_<matchId>: confidenceRank } }` (host 0, 1 or 2, in the order shown on the scoreboard)
 - `season/settings`: `{ names: [host1, host2, host3] }`
