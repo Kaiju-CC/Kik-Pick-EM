@@ -31,7 +31,8 @@ h1{font-family:var(--display);font-weight:400;font-size:clamp(30px,7vw,48px);lin
 .meta{color:var(--muted);margin:0}
 .board{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:6px}
 .board-label{font:600 11px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.hosts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hosts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.who .seat{font:600 10px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--brass)}
 .who{display:grid;gap:2px;min-width:0}
 .who input{font:700 15px var(--body);color:var(--ink);background:transparent;border:0;border-bottom:1px dashed var(--line);padding:2px 0;width:100%;min-width:0}
 .who input:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
@@ -204,8 +205,8 @@ const EVENTS=[
  }
 ];
 const TABKEY="kik-tab-survivor";
-const HOSTS=[0,1,2];
-const DEFAULT_NAMES=["Nisa","Dex","Matt"];
+const HOSTS=[0,1,2,3], GUEST=3;
+const DEFAULT_NAMES=["Nisa","Dex","Matt","Guest"];
 /* Results already decided, written once if the database doesn't have them yet */
 const KNOWN={mitb:{whc:0,wwc:2,mmitb:3,wmitb:5,femi:0,cash:1,titles:1,return:1,main:2}};
 const S={names:DEFAULT_NAMES.slice(),events:{}};
@@ -248,7 +249,7 @@ function renderTabs(){
   $("tabs").innerHTML=tabs.map(t=>`<button class="tab" role="tab" id="tab-${t.id}" data-tab="${t.id}" aria-selected="${tab===t.id}">${esc(t.label)}${t.chip?`<span class="chip">${esc(t.chip)}</span>`:""}</button>`).join("");
 }
 function renderBoard(){
-  $("board").innerHTML=HOSTS.map(i=>`<div class="who" data-w="${i}"><input id="name-${i}" value="${esc(S.names[i])}" aria-label="Host ${i+1} name" maxlength="24"><span class="score" data-s="${i}">0</span></div>`).join("");
+  $("board").innerHTML=HOSTS.map(i=>`<div class="who" data-w="${i}">${i===GUEST?'<span class="seat">Guest of the month</span>':""}<input id="name-${i}" value="${esc(S.names[i])}" aria-label="${i===GUEST?"Guest of the month name":`Host ${i+1} name`}" maxlength="24"><span class="score" data-s="${i}">0</span></div>`).join("");
 }
 function renderView(){
   const v=$("view"),onEvent=tab!=="season";
@@ -313,15 +314,19 @@ function selFor(ev,h){const st=S.events[ev],sel={};
   for(const k in st.picks){const [mid,hh]=k.split("|");if(+hh===h)sel[mid]=st.picks[k]}
   for(const k in st.conf){const [mid,hh]=k.split("|");if(+hh===h)sel["c_"+mid]=st.conf[k]}
   return sel}
-const savePicks=(ev,h)=>put(`picks/${ev}-${h}`,{sel:selFor(ev,h)});
+/* The guest seat is stored as picks/guest<eventId>-0, and its name as picks/guestname-0,
+   so it fits the existing Firestore rules without changing them */
+const pickPath=(ev,h)=>h===GUEST?`picks/guest${ev}-0`:`picks/${ev}-${h}`;
+const savePicks=(ev,h)=>put(pickPath(ev,h),{sel:selFor(ev,h)});
 const saveResults=ev=>put(`events/${ev}`,{results:{...S.events[ev].results}});
-const saveNames=()=>put("season/settings",{names:S.names.slice()});
+const saveNames=()=>put("season/settings",{names:S.names.slice(0,3)});
+const saveGuestName=()=>put("picks/guestname-0",{sel:{_name:S.names[GUEST]}});
 
 /* ---------- controls ---------- */
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)go(b.dataset.tab)});
 document.addEventListener("change",e=>{
   const t=e.target;
-  if(t.id&&t.id.startsWith("name-")){const i=+t.id.slice(5);S.names[i]=t.value.trim().slice(0,24)||`Host ${i+1}`;t.value=S.names[i];saveNames();applyState();return}
+  if(t.id&&t.id.startsWith("name-")){const i=+t.id.slice(5);S.names[i]=t.value.trim().slice(0,24)||(i===GUEST?"Guest":`Host ${i+1}`);t.value=S.names[i];if(i===GUEST)saveGuestName();else saveNames();applyState();return}
   if(!t.dataset.m||tab==="season")return;const st=S.events[tab];
   if(t.classList.contains("confsel")){
     const h=+t.dataset.host,key=t.dataset.m+"|"+h,old=st.conf[key],v=t.value?+t.value:0;
@@ -380,16 +385,22 @@ window.startApp=function(adapter){
   },fail);
   store.watchColl("picks",(docs,fromCache)=>{
     EVENTS.forEach(ev=>{S.events[ev.id].picks={};S.events[ev.id].conf={}});
-    docs.forEach(d=>{const m=/^([a-z0-9]+)-([0-2])$/.exec(d.id);if(!m||!d.data)return;const ev=evById(m[1]);if(!ev)return;
-      const sel=d.data.sel||{};for(const k in sel){
+    let guestName=null;
+    docs.forEach(d=>{if(!d.data)return;const sel=d.data.sel||{};
+      if(d.id==="guestname-0"){if(typeof sel._name==="string"&&sel._name.trim())guestName=sel._name.slice(0,24);return}
+      let ev,h;const g=/^guest([a-z0-9]+)-0$/.exec(d.id);
+      if(g){ev=evById(g[1]);h=String(GUEST)}
+      else{const m=/^([a-z0-9]+)-([0-2])$/.exec(d.id);if(!m)return;ev=evById(m[1]);h=m[2]}
+      if(!ev)return;const m=[null,null,h];for(const k in sel){
         if(k.startsWith("c_")){if(ev.confidence&&ev.matches.some(x=>x.id===k.slice(2))&&validConf(ev,sel[k]))S.events[ev.id].conf[k.slice(2)+"|"+m[2]]=sel[k]}
         else if(validIdx(ev,k,sel[k]))S.events[ev.id].picks[k+"|"+m[2]]=sel[k]}});
+    S.names[GUEST]=guestName||"Guest";
     if(!fromCache&&!got.picks){got.picks=true;check()}
     applyState();
   },fail);
   store.watchDoc("season/settings",(data,fromCache)=>{
     const n=data&&data.names;
-    if(Array.isArray(n)&&n.length===3)S.names=n.map((x,i)=>String(x||"").slice(0,24)||`Host ${i+1}`);
+    if(Array.isArray(n)&&n.length===3)n.forEach((x,i)=>{S.names[i]=String(x||"").slice(0,24)||`Host ${i+1}`});
     if(!fromCache&&!got.names){got.names=true;if(!data)saveNames();check()}
     applyState();
   },fail);

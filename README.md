@@ -18,5 +18,6 @@ Set `confidence:true` on an event to make it a confidence round: each host ranks
 ## Data layout (Firestore)
 
 - `events/<eventId>`: `{ results: { matchId: winningOptionIndex } }`
-- `picks/<eventId>-<host>`: `{ sel: { matchId: pickedOptionIndex, c_<matchId>: confidenceRank } }` (host 0, 1 or 2, in the order shown on the scoreboard)
+- `picks/<eventId>-<host>`: `{ sel: { matchId: pickedOptionIndex, c_<matchId>: confidenceRank } }` (host 0, 1 or 2, in the order shown on the scoreboard; the guest seat is below)
 - `season/settings`: `{ names: [host1, host2, host3] }`
+- Guest of the month (fourth seat): picks at `picks/guest<eventId>-0`, name at `picks/guestname-0` as `{ sel: { _name } }`. This fits the existing rules, so event ids must stay 11 characters or fewer.
