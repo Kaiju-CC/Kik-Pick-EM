@@ -189,7 +189,7 @@ const EVENTS=[
    {id:"main",title:"What closes the show?",stip:"Prop",pts:1,opts:["Ospreay vs. Fletcher","Moné vs. Shafir","Anarchy in the Arena","Trios Texas Death Match"]}
   ]
  },
- {id:"survivor",tab:"Survivor Series",chip:"Sat",name:"Survivor Series: WarGames",meta:"Sat Nov 28 · Daikin Park, Houston · 5:00 PM Central",
+ {id:"survivor",tab:"Survivor Series",name:"Survivor Series: WarGames",meta:"Sat Nov 28 · Daikin Park, Houston · 5:00 PM Central",
   confidence:true,
   matches:[
    {id:"mwg",title:"The Bloodline vs. The 946",stip:"Men's WarGames · Reigns, Jey, Jimmy, Solo & Fatu vs. Keys, Hayes, Montana, Nima & Price",opts:["The Bloodline","The 946"]},
@@ -202,9 +202,24 @@ const EVENTS=[
    {id:"return",title:"Surprise return or debut on the show?",stip:"Prop",pts:1,opts:["Yes","No"]},
    {id:"main",title:"What closes the show?",stip:"Prop",pts:1,opts:["Men's WarGames","Women's WarGames","USA vs. Mexico","Morgan vs. Lynch"]}
   ]
+ },
+ {id:"palooza",tab:"Wrestlepalooza",chip:"Sat",name:"Wrestlepalooza",meta:"Sat Dec 12 · RAC Arena, Perth, Australia · 6:00 AM Central",
+  confidence:true,
+  matches:[
+   {id:"wwe",title:"Sami Zayn (c) vs. Kevin Owens",stip:"Undisputed WWE Championship",opts:["Sami Zayn","Kevin Owens"]},
+   {id:"women",title:"Tiffany Stratton (c) vs. Chelsea Green",stip:"WWE Women's Championship",opts:["Tiffany Stratton","Chelsea Green"]},
+   {id:"ic",title:"Ethan Page (c) vs. Chad Gable",stip:"Intercontinental Championship",opts:["Ethan Page","Chad Gable"]},
+   {id:"demon",title:"\"The Demon\" Finn Bálor vs. GUNTHER",stip:"Singles match",opts:["Finn Bálor","GUNTHER"]},
+   {id:"rollins",title:"Seth Rollins & mystery partner vs. Carmelo Hayes & Cruz Montana",stip:"Tag team match · Rollins picks his partner",opts:["Rollins & partner","Hayes & Montana"]}
+  ],
+  props:[
+   {id:"titles",title:"How many titles change hands?",stip:"Prop · three titles on the line",pts:1,opts:["0","1","2","3"]},
+   {id:"return",title:"Surprise return or debut on the show?",stip:"Prop · Rollins' partner counts if it's a return or debut",pts:1,opts:["Yes","No"]},
+   {id:"main",title:"What closes the show?",stip:"Prop",pts:1,opts:["Zayn vs. Owens","Stratton vs. Green","Bálor vs. GUNTHER","Something else"]}
+  ]
  }
 ];
-const TABKEY="kik-tab-survivor";
+const TABKEY="kik-tab-palooza";
 const HOSTS=[0,1,2,3], GUEST=3;
 const DEFAULT_NAMES=["Nisa","Dex","Matt","Guest"];
 /* Results already decided, written once if the database doesn't have them yet */
@@ -219,8 +234,8 @@ const isConf=(ev,m)=>!!ev.confidence&&ev.matches.includes(m);
 const validConf=(ev,v)=>Number.isInteger(v)&&v>=1&&v<=ev.matches.length;
 const validIdx=(ev,mid,v)=>{const m=items(ev).find(x=>x.id===mid);return !!m&&Number.isInteger(v)&&v>=0&&v<m.opts.length};
 
-let tab="survivor";try{const t=localStorage.getItem(TABKEY);if(t)tab=t}catch(e){}
-if(!["season",...EVENTS.map(e=>e.id)].includes(tab))tab="survivor";
+let tab="palooza";try{const t=localStorage.getItem(TABKEY);if(t)tab=t}catch(e){}
+if(!["season",...EVENTS.map(e=>e.id)].includes(tab))tab="palooza";
 
 let store=null, connected=false;
 const $=id=>document.getElementById(id);
