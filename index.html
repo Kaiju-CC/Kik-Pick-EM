@@ -109,6 +109,10 @@ tr.confrow td.hit .confsel{border-color:var(--hit);color:var(--hit)}
 tr.confrow td.miss .confsel{border-color:var(--miss);color:var(--miss);text-decoration:line-through}
 .tag{font:700 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--brass);margin-left:4px}
 .season td small{font-size:12px;color:var(--muted);font-weight:500}
+tr.writerow td.name{font:700 11px/1.1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.writein{width:100%;min-width:5.5em;font:600 13px var(--body);color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+.writein:disabled{background:transparent;border-style:dashed;color:var(--muted)}
+.writein:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 textarea{width:100%;font:13px var(--mono);background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
 </style>
 
@@ -214,6 +218,7 @@ const EVENTS=[
   ],
   props:[
    {id:"titles",title:"How many titles change hands?",stip:"Prop · three titles on the line",pts:1,opts:["0","1","2","3"]},
+   {id:"rpartner",title:"Who is Seth Rollins' mystery partner?",stip:"Prop · pick Other and write in your guess",pts:1,opts:["Roman Reigns","CM Punk","LA Knight","Other (write-in)"],writeIn:3},
    {id:"return",title:"Surprise return or debut on the show?",stip:"Prop · Rollins' partner counts if it's a return or debut",pts:1,opts:["Yes","No"]},
    {id:"main",title:"What closes the show?",stip:"Prop",pts:1,opts:["Zayn vs. Owens","Stratton vs. Green","Bálor vs. GUNTHER","Something else"]}
   ]
@@ -225,7 +230,7 @@ const DEFAULT_NAMES=["Nisa","Dex","Matt","Guest"];
 /* Results already decided, written once if the database doesn't have them yet */
 const KNOWN={mitb:{whc:0,wwc:2,mmitb:3,wmitb:5,femi:0,cash:1,titles:1,return:1,main:2}};
 const S={names:DEFAULT_NAMES.slice(),events:{}};
-const blankEv=()=>({picks:{},results:{},conf:{}});
+const blankEv=()=>({picks:{},results:{},conf:{},write:{}});
 EVENTS.forEach(e=>S.events[e.id]=blankEv());
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const evById=id=>EVENTS.find(e=>e.id===id);
@@ -255,9 +260,10 @@ function card(ev,m){
   const pre=ev.id+"-"+m.id;
   const head=`<tr><th class="name" scope="col">${m.stip.startsWith("Prop")?"Answer":"Contender"}</th>${HOSTS.map(i=>`<th scope="col" data-h="${i}">${esc(S.names[i])}</th>`).join("")}<th class="res" scope="col">Result</th></tr>`;
   const rows=m.opts.map((o,oi)=>`<tr data-o="${oi}"><td class="name">${esc(o)}</td>${HOSTS.map(i=>`<td data-p="${i}"><input class="pick" type="radio" id="${pre}-p${i}-${oi}" name="${pre}-p${i}" value="${oi}" data-m="${m.id}" data-host="${i}" aria-label="${esc(S.names[i])} picks ${esc(o)}"></td>`).join("")}<td class="res"><input class="pick" type="checkbox" id="${pre}-r-${oi}" data-m="${m.id}" data-r="${oi}" aria-label="${esc(o)} won"></td></tr>`).join("");
+  const wrow=m.writeIn!=null?`<tr class="writerow"><td class="name">Write-in</td>${HOSTS.map(i=>`<td><input class="writein" type="text" id="${pre}-w${i}" data-m="${m.id}" data-host="${i}" maxlength="30" placeholder="Name" aria-label="${esc(S.names[i])} write-in for ${esc(m.title)}"></td>`).join("")}<td class="res"></td></tr>`:"";
   const conf=isConf(ev,m)?`<tr class="confrow"><td class="name">Confidence</td>${HOSTS.map(i=>`<td><select class="confsel" id="${pre}-c${i}" data-m="${m.id}" data-host="${i}" aria-label="${esc(S.names[i])} confidence for ${esc(m.title)}"><option value="">–</option>${ev.matches.map((_,k)=>`<option value="${k+1}">${k+1}</option>`).join("")}</select></td>`).join("")}<td class="res"></td></tr>`:"";
   const badge=isConf(ev,m)?`1–${ev.matches.length} pts`:`${m.pts} pt${m.pts>1?"s":""}`;
-  return `<article class="match${m.case?" case":""}" data-card="${m.id}"><div class="mh"><div><div class="stip">${esc(m.stip)}${m.reported?'<span class="flag">Reported, not official</span>':""}</div><h3>${esc(m.title)}</h3></div><span class="pts">${badge}</span></div><div class="grid"><table>${head}${rows}${conf}</table></div></article>`;
+  return `<article class="match${m.case?" case":""}" data-card="${m.id}"><div class="mh"><div><div class="stip">${esc(m.stip)}${m.reported?'<span class="flag">Reported, not official</span>':""}</div><h3>${esc(m.title)}</h3></div><span class="pts">${badge}</span></div><div class="grid"><table>${head}${rows}${wrow}${conf}</table></div></article>`;
 }
 function renderTabs(){
   const tabs=[...EVENTS.map(e=>({id:e.id,label:e.tab,chip:e.chip||""})),{id:"season",label:"Season standings"}];
@@ -282,7 +288,10 @@ function applyState(){
   if(tab!=="season"){const st=S.events[tab];
     document.querySelectorAll("#view input.pick").forEach(x=>{
       x.checked=x.type==="radio"?st.picks[x.dataset.m+"|"+x.dataset.host]===+x.value:st.results[x.dataset.m]===+x.dataset.r});
-    document.querySelectorAll("#view select.confsel").forEach(x=>{const v=st.conf[x.dataset.m+"|"+x.dataset.host];x.value=v?String(v):""})}
+    document.querySelectorAll("#view select.confsel").forEach(x=>{const v=st.conf[x.dataset.m+"|"+x.dataset.host];x.value=v?String(v):""});
+    document.querySelectorAll("#view input.writein").forEach(x=>{const key=x.dataset.m+"|"+x.dataset.host,m=items(evById(tab)).find(q=>q.id===x.dataset.m);
+      if(document.activeElement!==x)x.value=st.write[key]||"";
+      x.disabled=st.picks[key]!==m.writeIn;x.placeholder=x.disabled?"Pick Other":"Name"})}
   paint();
 }
 function paint(){
@@ -328,6 +337,7 @@ function put(path,data){
 function selFor(ev,h){const st=S.events[ev],sel={};
   for(const k in st.picks){const [mid,hh]=k.split("|");if(+hh===h)sel[mid]=st.picks[k]}
   for(const k in st.conf){const [mid,hh]=k.split("|");if(+hh===h)sel["c_"+mid]=st.conf[k]}
+  for(const k in st.write){const [mid,hh]=k.split("|");if(+hh===h&&st.write[k])sel["w_"+mid]=st.write[k]}
   return sel}
 /* The guest seat is stored as picks/guest<eventId>-0, and its name as picks/guestname-0,
    so it fits the existing Firestore rules without changing them */
@@ -343,6 +353,8 @@ document.addEventListener("change",e=>{
   const t=e.target;
   if(t.id&&t.id.startsWith("name-")){const i=+t.id.slice(5);S.names[i]=t.value.trim().slice(0,24)||(i===GUEST?"Guest":`Host ${i+1}`);t.value=S.names[i];if(i===GUEST)saveGuestName();else saveNames();applyState();return}
   if(!t.dataset.m||tab==="season")return;const st=S.events[tab];
+  if(t.classList.contains("writein")){const h=+t.dataset.host,key=t.dataset.m+"|"+h,v=t.value.trim().slice(0,30);
+    if(v)st.write[key]=v;else delete st.write[key];savePicks(tab,h);applyState();return}
   if(t.classList.contains("confsel")){
     const h=+t.dataset.host,key=t.dataset.m+"|"+h,old=st.conf[key],v=t.value?+t.value:0;
     if(v){ /* a number can be used once per host: swap it with whichever match had it */
@@ -364,7 +376,7 @@ document.addEventListener("input",e=>{
 function asText(){
   const ev=evById(tab),st=S.events[ev.id];
   let out=`KEEPING IT KAYFABE — ${ev.name.toUpperCase()} PICKS\n`;
-  items(ev).forEach(m=>{const c=isConf(ev,m);out+=`\n${m.title} (${c?"confidence":m.pts+"pt"})\n`;HOSTS.forEach(i=>{const p=st.picks[m.id+"|"+i],w=st.conf[m.id+"|"+i];out+=`  ${S.names[i]}: ${p!=null?m.opts[p]:"—"}${c?` [${w||"?"}]`:""}\n`});
+  items(ev).forEach(m=>{const c=isConf(ev,m);out+=`\n${m.title} (${c?"confidence":m.pts+"pt"})\n`;HOSTS.forEach(i=>{const p=st.picks[m.id+"|"+i],w=st.conf[m.id+"|"+i];const wi=m.writeIn!=null&&p===m.writeIn&&st.write[m.id+"|"+i]?` (${st.write[m.id+"|"+i]})`:"";out+=`  ${S.names[i]}: ${p!=null?m.opts[p]:"—"}${wi}${c?` [${w||"?"}]`:""}\n`});
     if(st.results[m.id]!=null)out+=`  RESULT: ${m.opts[st.results[m.id]]}\n`});
   return out;
 }
@@ -399,7 +411,7 @@ window.startApp=function(adapter){
     applyState();
   },fail);
   store.watchColl("picks",(docs,fromCache)=>{
-    EVENTS.forEach(ev=>{S.events[ev.id].picks={};S.events[ev.id].conf={}});
+    EVENTS.forEach(ev=>{S.events[ev.id].picks={};S.events[ev.id].conf={};S.events[ev.id].write={}});
     let guestName=null;
     docs.forEach(d=>{if(!d.data)return;const sel=d.data.sel||{};
       if(d.id==="guestname-0"){if(typeof sel._name==="string"&&sel._name.trim())guestName=sel._name.slice(0,24);return}
@@ -407,7 +419,8 @@ window.startApp=function(adapter){
       if(g){ev=evById(g[1]);h=String(GUEST)}
       else{const m=/^([a-z0-9]+)-([0-2])$/.exec(d.id);if(!m)return;ev=evById(m[1]);h=m[2]}
       if(!ev)return;const m=[null,null,h];for(const k in sel){
-        if(k.startsWith("c_")){if(ev.confidence&&ev.matches.some(x=>x.id===k.slice(2))&&validConf(ev,sel[k]))S.events[ev.id].conf[k.slice(2)+"|"+m[2]]=sel[k]}
+        if(k.startsWith("w_")){const wm=items(ev).find(x=>x.id===k.slice(2));if(wm&&wm.writeIn!=null&&typeof sel[k]==="string")S.events[ev.id].write[k.slice(2)+"|"+m[2]]=sel[k].slice(0,30)}
+        else if(k.startsWith("c_")){if(ev.confidence&&ev.matches.some(x=>x.id===k.slice(2))&&validConf(ev,sel[k]))S.events[ev.id].conf[k.slice(2)+"|"+m[2]]=sel[k]}
         else if(validIdx(ev,k,sel[k]))S.events[ev.id].picks[k+"|"+m[2]]=sel[k]}});
     S.names[GUEST]=guestName||"Guest";
     if(!fromCache&&!got.picks){got.picks=true;check()}
