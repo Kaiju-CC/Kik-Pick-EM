@@ -113,6 +113,15 @@ tr.writerow td.name{font:700 11px/1.1 var(--body);letter-spacing:.08em;text-tran
 .writein{width:100%;min-width:5.5em;font:600 13px var(--body);color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
 .writein:disabled{background:transparent;border-style:dashed;color:var(--muted)}
 .writein:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.viewbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.viewbar label{font:700 13px var(--body)}
+.viewbar select{font:600 14px var(--body);color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:7px 8px}
+.viewbar select:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+#reveal[aria-pressed="true"]{background:var(--brass-soft);border-color:var(--brass);color:var(--ink)}
+.viewnote{font-size:13px;color:var(--muted);flex:1 1 220px;min-width:0}
+td.masked{background-image:repeating-linear-gradient(135deg,transparent 0 6px,color-mix(in srgb,var(--line) 70%,transparent) 6px 8px)}
+td.masked>*{visibility:hidden}
+th.masked{color:color-mix(in srgb,var(--muted) 70%,transparent)}
 textarea{width:100%;font:13px var(--mono);background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
 </style>
 
@@ -131,6 +140,13 @@ textarea{width:100%;font:13px var(--mono);background:var(--paper);color:var(--in
   </section>
 
   <nav class="tabs" role="tablist" id="tabs" aria-label="Events"></nav>
+
+  <div class="viewbar" id="viewbar">
+    <label for="seat">I'm</label>
+    <select id="seat"></select>
+    <button class="btn" id="reveal" aria-pressed="false">Show everyone's picks</button>
+    <span class="viewnote" id="viewnote"></span>
+  </div>
 
   <main id="view" class="stack"></main>
 
@@ -282,6 +298,26 @@ function renderView(){
    <h2 class="sect">Prop bets</h2><div class="stack">${ev.props.map(m=>card(ev,m)).join("")}</div>`;
 }
 /* Sync inputs to state without rebuilding, so nobody loses their place when someone else saves */
+/* Picks are hidden by default: each screen shows only its own seat until someone taps Show.
+   The seat is remembered on this device; "Show" resets to hidden on every reload. */
+const SEATKEY="kik-seat";
+let ME=null;try{const v=localStorage.getItem(SEATKEY);if(v==="w")ME="w";else if(v!==null&&v!==""&&HOSTS.includes(+v))ME=+v}catch(e){}
+let REVEAL=false;
+const masked=i=>!REVEAL&&i!==ME;
+function renderViewbar(){
+  const sel=$("seat"),cur=ME==null?"":String(ME);
+  sel.innerHTML=`<option value="">Choose your seat</option>${HOSTS.map(i=>`<option value="${i}">${esc(S.names[i])}</option>`).join("")}<option value="w">Just watching</option>`;
+  sel.value=cur;
+  $("viewbar").hidden=tab==="season";
+  $("reveal").textContent=REVEAL?"Hide everyone's picks":"Show everyone's picks";
+  $("reveal").setAttribute("aria-pressed",String(REVEAL));
+  $("viewnote").textContent=REVEAL?"Everyone's picks are showing on this screen."
+    :ME==null?"Choose your seat to make your picks. Everyone else's stay hidden."
+    :ME==="w"?"Picks are hidden. Tap Show when you're ready to compare."
+    :"Only your picks show here. The others are hidden until you tap Show.";
+}
+$("seat").addEventListener("change",e=>{const v=e.target.value;ME=v===""?null:v==="w"?"w":+v;try{localStorage.setItem(SEATKEY,v)}catch(err){}applyState()});
+$("reveal").addEventListener("click",()=>{REVEAL=!REVEAL;applyState()});
 function applyState(){
   HOSTS.forEach(i=>{const inp=$("name-"+i);if(inp&&document.activeElement!==inp)inp.value=S.names[i];
     document.querySelectorAll(`th[data-h="${i}"]`).forEach(th=>th.textContent=S.names[i])});
@@ -291,7 +327,12 @@ function applyState(){
     document.querySelectorAll("#view select.confsel").forEach(x=>{const v=st.conf[x.dataset.m+"|"+x.dataset.host];x.value=v?String(v):""});
     document.querySelectorAll("#view input.writein").forEach(x=>{const key=x.dataset.m+"|"+x.dataset.host,m=items(evById(tab)).find(q=>q.id===x.dataset.m);
       if(document.activeElement!==x)x.value=st.write[key]||"";
-      x.disabled=st.picks[key]!==m.writeIn;x.placeholder=x.disabled?"Pick Other":"Name"})}
+      x.disabled=st.picks[key]!==m.writeIn;x.placeholder=x.disabled?"Pick Other":"Name"});
+    document.querySelectorAll("#view [data-host]").forEach(x=>{const mk=masked(+x.dataset.host),td=x.closest("td");if(td)td.classList.toggle("masked",mk);
+      if(mk){if(x.type==="radio")x.checked=false;else x.value="";x.disabled=true}
+      else if(x.type==="radio"||x.tagName==="SELECT")x.disabled=false});
+    HOSTS.forEach(i=>document.querySelectorAll(`#view th[data-h="${i}"]`).forEach(th=>th.classList.toggle("masked",masked(i))))}
+  renderViewbar();
   paint();
 }
 function paint(){
@@ -313,12 +354,12 @@ function paint(){
       const left=[];for(let v=1;v<=n;v++)if(!used.has(v))left.push(v);
       return left.length?`<span class="todo">${esc(S.names[i])}: still to place ${left.join(", ")}</span>`:`<span class="done">${esc(S.names[i])}: all ranked</span>`}).join("")}
   items(ev).forEach(m=>{if(!isConf(ev,m))return;const r=st.results[m.id];
-    HOSTS.forEach(i=>{const sel=$(`${ev.id}-${m.id}-c${i}`);if(!sel)return;const td=sel.parentNode;td.classList.remove("hit","miss");
+    HOSTS.forEach(i=>{const sel=$(`${ev.id}-${m.id}-c${i}`);if(!sel)return;const td=sel.parentNode;td.classList.remove("hit","miss");if(masked(i))return;
       const p=st.picks[m.id+"|"+i];if(r!=null&&p!=null)td.classList.add(p===r?"hit":"miss")})});
   items(ev).forEach(m=>{
     const art=document.querySelector(`[data-card="${m.id}"]`),r=st.results[m.id];
     art.querySelectorAll("tr[data-o]").forEach(tr=>tr.classList.toggle("winner",r!=null&&+tr.dataset.o===r));
-    HOSTS.forEach(i=>{const p=st.picks[m.id+"|"+i];
+    HOSTS.forEach(i=>{const p=masked(i)?null:st.picks[m.id+"|"+i];
       art.querySelectorAll(`td[data-p="${i}"]`).forEach(td=>{td.classList.remove("hit","miss");
         if(r!=null&&p!=null&&+td.parentNode.dataset.o===p)td.classList.add(p===r?"hit":"miss")})});
   });
@@ -381,6 +422,7 @@ function asText(){
   return out;
 }
 $("copy").addEventListener("click",()=>{
+  if(!REVEAL){flash("Tap Show everyone's picks first, so copying doesn't spoil anyone's picks.");return}
   const txt=asText();
   const fallback=()=>{flash("Copy is blocked here. Select the text below instead.");
     let pre=$("fallback");if(!pre){pre=document.createElement("textarea");pre.id="fallback";pre.rows=12;document.querySelector(".tools").after(pre)}
