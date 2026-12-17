@@ -223,7 +223,7 @@ const EVENTS=[
    {id:"main",title:"What closes the show?",stip:"Prop",pts:1,opts:["Men's WarGames","Women's WarGames","USA vs. Mexico","Morgan vs. Lynch"]}
   ]
  },
- {id:"palooza",tab:"Wrestlepalooza",chip:"Sat",name:"Wrestlepalooza",meta:"Sat Dec 12 · RAC Arena, Perth, Australia · 6:00 AM Central",
+ {id:"palooza",tab:"Wrestlepalooza",name:"Wrestlepalooza",meta:"Sat Dec 12 · RAC Arena, Perth, Australia · 6:00 AM Central",
   confidence:true,
   matches:[
    {id:"wwe",title:"Sami Zayn (c) vs. Kevin Owens",stip:"Undisputed WWE Championship",opts:["Sami Zayn","Kevin Owens"]},
@@ -238,9 +238,29 @@ const EVENTS=[
    {id:"return",title:"Surprise return or debut on the show?",stip:"Prop · Rollins' partner counts if it's a return or debut",pts:1,opts:["Yes","No"]},
    {id:"main",title:"What closes the show?",stip:"Prop",pts:1,opts:["Zayn vs. Owens","Stratton vs. Green","Bálor vs. GUNTHER","Something else"]}
   ]
+ },
+ {id:"worldsend",tab:"AEW Worlds End",chip:"Live",name:"AEW Worlds End",meta:"Sat Dec 19 · Target Center, Minneapolis · 7:00 PM Central (pre-show 6:00) · The crew is in the building",
+  confidence:true,
+  matches:[
+   {id:"world",title:"MJF vs. Kyle Fletcher",stip:"Vacant AEW World Championship · Ladder match",opts:["MJF","Kyle Fletcher"]},
+   {id:"wworld",title:"Mercedes Moné (c) vs. Starlight Kid",stip:"AEW Women's World Championship",opts:["Mercedes Moné","Starlight Kid"]},
+   {id:"tag",title:"The Young Bucks (c) vs. Motor City Machine Guns",stip:"AEW World Tag Team Championship",opts:["The Young Bucks","Motor City Machine Guns"]},
+   {id:"wtag",title:"Wrathlander (c) vs. The Brawling Birds",stip:"AEW Women's World Tag Team Championship · Falls Count Anywhere",opts:["Wrathlander","The Brawling Birds"]},
+   {id:"trios",title:"The Dangerous New Level (c) vs. Cage, Doyle & Davis",stip:"AEW World Trios Championship · Swerve, Kofi & Austin Creed vs. The Don Callis Family",opts:["The Dangerous New Level","Cage, Doyle & Davis"]},
+   {id:"tnt",title:"Darby Allin (c) vs. Kevin Knight vs. Mike Bailey",stip:"AEW TNT Championship · Three-way",opts:["Darby Allin","Kevin Knight","Mike Bailey"]},
+   {id:"cc1",title:"Jay White vs. Jon Moxley",stip:"Continental Classic semifinal",opts:["Jay White","Jon Moxley"]},
+   {id:"cc2",title:"Orange Cassidy vs. Hangman Page",stip:"Continental Classic semifinal",opts:["Orange Cassidy","Hangman Page"]},
+   {id:"ccfinal",title:"Continental Classic Final",stip:"AEW Continental Championship · semifinal winners meet later in the night",opts:["Jay White","Jon Moxley","Orange Cassidy","Hangman Page"]}
+  ],
+  props:[
+   {id:"titles",title:"How many champions lose their titles?",stip:"Prop · five defenses; the vacant World title doesn't count",pts:1,opts:["0","1","2","3 or more"]},
+   {id:"return",title:"Surprise return or debut on the show?",stip:"Prop",pts:1,opts:["Yes","No"]},
+   {id:"main",title:"What closes the show?",stip:"Prop",pts:1,opts:["World title ladder match","Continental Classic final","Something else"]},
+   {id:"oncam",title:"Does our crew get spotted on the broadcast?",stip:"Prop · road trip edition",pts:1,opts:["Yes","No"]}
+  ]
  }
 ];
-const TABKEY="kik-tab-palooza";
+const TABKEY="kik-tab-worldsend";
 const HOSTS=[0,1,2,3], GUEST=3;
 const DEFAULT_NAMES=["Nisa","Dex","Matt","Guest"];
 /* Results already decided, written once if the database doesn't have them yet */
@@ -255,8 +275,8 @@ const isConf=(ev,m)=>!!ev.confidence&&ev.matches.includes(m);
 const validConf=(ev,v)=>Number.isInteger(v)&&v>=1&&v<=ev.matches.length;
 const validIdx=(ev,mid,v)=>{const m=items(ev).find(x=>x.id===mid);return !!m&&Number.isInteger(v)&&v>=0&&v<m.opts.length};
 
-let tab="palooza";try{const t=localStorage.getItem(TABKEY);if(t)tab=t}catch(e){}
-if(!["season",...EVENTS.map(e=>e.id)].includes(tab))tab="palooza";
+let tab="worldsend";try{const t=localStorage.getItem(TABKEY);if(t)tab=t}catch(e){}
+if(!["season",...EVENTS.map(e=>e.id)].includes(tab))tab="worldsend";
 
 let store=null, connected=false;
 const $=id=>document.getElementById(id);
